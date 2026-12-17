@@ -1,0 +1,594 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import { url } from "../utils/url-utils";
+
+interface SoundTrack {
+	id: string;
+	name: string;
+	src: string;
+}
+
+const soundsDir = path.join(process.cwd(), "public", "sounds");
+const discoveredTracks: SoundTrack[] = [];
+
+if (fs.existsSync(soundsDir)) {
+	for (const file of fs.readdirSync(soundsDir).sort()) {
+		const ext = path.extname(file).toLowerCase();
+		if (ext !== ".mp3") continue;
+		const rawName = path.basename(file, ext);
+		const cleanName = rawName
+			.replace(/^mixkit-/i, "")
+			.replace(/-\d+$/, "")
+			.split(/[-_]+/)
+			.filter(Boolean)
+			.map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+			.join(" ");
+		discoveredTracks.push({
+			id: `file:${file}`,
+			name: cleanName || rawName,
+			src: url(`/sounds/${encodeURIComponent(file)}`),
+		});
+	}
+}
+---
+
+<!-- Persistent Floating Atmosphere Sound Mixer (outside Swup containers) -->
+<div id="atmosphere-mixer-root" class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50">
+    <!-- Popover Panel -->
+    <div
+        id="atmosphere-panel"
+        role="dialog"
+        aria-label="Atmosphere sound mixer"
+        class="hidden mb-2.5 w-[calc(100vw-2rem)] sm:w-[22rem] max-h-[82vh] overflow-y-auto rounded-2xl p-3.5 shadow-2xl border border-[var(--border-warm)] bg-[var(--float-panel-bg)] text-[var(--text-main)] cozy-mixer-scroll"
+    >
+        <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[var(--line-divider)]">
+            <div>
+                <h2 class="font-display text-base font-semibold leading-tight text-[var(--text-main)]">
+                    Atmosphere
+                </h2>
+                <p class="font-mono-ui text-[10px] text-[var(--text-muted)]">
+                    Click any sound to begin
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="mixer-status-pill" class="font-mono-ui text-[10px] px-2 py-0.5 rounded-full bg-[var(--btn-regular-bg)] text-[var(--text-muted)]">
+                    Quiet
+                </span>
+                <button
+                    id="mixer-close-btn"
+                    type="button"
+                    aria-label="Close Atmosphere panel"
+                    class="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-[var(--btn-plain-bg-hover)] text-[var(--text-muted)]"
+                >
+                    &times;
+                </button>
+            </div>
+        </div>
+
+        <!-- Master Volume -->
+        <div class="mb-3 pb-2.5 border-b border-[var(--line-divider)]">
+            <div class="flex items-center justify-between text-xs mb-1">
+                <label for="mixer-master-vol" class="font-mono-ui uppercase tracking-wider text-[11px] text-[var(--text-muted)]">
+                    Master Volume
+                </label>
+                <span id="mixer-master-pct" class="font-mono-ui text-[11px] text-[var(--primary)]">80%</span>
+            </div>
+            <input id="mixer-master-vol" type="range" min="0" max="1" step="0.02" value="0.8" class="cozy-slider" />
+        </div>
+
+        <!-- Built-in Generators -->
+        <div class="space-y-2 mb-3">
+            <!-- Soft Rain -->
+            <div class="rounded-xl px-2.5 py-2 bg-[var(--card-solid)] border border-[var(--border-warm)]">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-sm font-medium flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-[var(--sage)]"></span>
+                        Soft Rain
+                    </span>
+                    <button
+                        id="mixer-toggle-rain"
+                        type="button"
+                        aria-pressed="false"
+                        class="font-mono-ui text-[11px] px-2.5 py-0.5 rounded-md border border-[var(--border-warm)] text-[var(--text-muted)] hover:border-[var(--sage)] transition-colors"
+                    >
+                        Off
+                    </button>
+                </div>
+                <input id="mixer-vol-rain" type="range" min="0" max="1" step="0.02" value="0.45" aria-label="Soft Rain volume" class="cozy-slider" />
+            </div>
+
+            <!-- Campfire Crackle -->
+            <div class="rounded-xl px-2.5 py-2 bg-[var(--card-solid)] border border-[var(--border-warm)]">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-sm font-medium flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-[var(--primary)]"></span>
+                        Campfire Crackle
+                    </span>
+                    <button
+                        id="mixer-toggle-fire"
+                        type="button"
+                        aria-pressed="false"
+                        class="font-mono-ui text-[11px] px-2.5 py-0.5 rounded-md border border-[var(--border-warm)] text-[var(--text-muted)] hover:border-[var(--primary)] transition-colors"
+                    >
+                        Off
+                    </button>
+                </div>
+                <input id="mixer-vol-fire" type="range" min="0" max="1" step="0.02" value="0.5" aria-label="Campfire Crackle volume" class="cozy-slider" />
+            </div>
+        </div>
+
+        <!-- Discovered MP3 Tracks from public/sounds/ -->
+        {discoveredTracks.length > 0 && (
+            <div class="space-y-2 mb-3">
+                <p class="font-mono-ui text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                    Room Sounds
+                </p>
+                {discoveredTracks.map((track) => (
+                    <div class="mixer-file-row rounded-xl px-2.5 py-2 bg-[var(--card-solid)] border border-[var(--border-warm)]" data-track-id={track.id} data-track-src={track.src}>
+                        <div class="flex items-center justify-between mb-1.5 gap-2">
+                            <span class="text-sm font-medium leading-snug" title={track.name}>{track.name}</span>
+                            <button
+                                type="button"
+                                aria-pressed="false"
+                                class="mixer-file-toggle font-mono-ui text-[11px] px-2.5 py-0.5 rounded-md border border-[var(--border-warm)] text-[var(--text-muted)] shrink-0 transition-colors"
+                            >
+                                Off
+                            </button>
+                        </div>
+                        <input type="range" min="0" max="1" step="0.02" value="0.5" aria-label={`${track.name} volume`} class="mixer-file-vol cozy-slider" />
+                    </div>
+                ))}
+            </div>
+        )}
+
+        <!-- Local Visit-Only Sound ("Try a sound") -->
+        <div class="pt-2.5 border-t border-[var(--line-divider)]">
+            <div id="mixer-custom-row" class="hidden rounded-xl p-2.5 mb-2.5 bg-[var(--card-solid)] border border-[var(--border-warm)]">
+                <div class="flex items-center justify-between mb-2 gap-2">
+                    <span id="mixer-custom-name" class="text-sm font-medium truncate">Custom sound</span>
+                    <button
+                        id="mixer-custom-toggle"
+                        type="button"
+                        aria-pressed="false"
+                        class="font-mono-ui text-[11px] px-2.5 py-1 rounded-md border border-[var(--border-warm)] text-[var(--text-muted)] shrink-0 transition-colors"
+                    >
+                        Off
+                    </button>
+                </div>
+                <input id="mixer-custom-vol" type="range" min="0" max="1" step="0.02" value="0.6" aria-label="Custom sound volume" class="cozy-slider" />
+            </div>
+
+            <input id="mixer-file-input" type="file" accept="audio/*" class="sr-only" />
+            <button
+                id="mixer-try-sound-btn"
+                type="button"
+                class="w-full py-2 px-3 rounded-xl border border-dashed border-[var(--border-warm)] hover:border-[var(--primary)] font-mono-ui text-xs text-[var(--text-muted)] hover:text-[var(--primary)] transition-colors cursor-pointer"
+            >
+                + Try a sound (this visit only)
+            </button>
+        </div>
+    </div>
+
+    <!-- Floating Trigger Pill -->
+    <div class="flex justify-end">
+        <button
+            id="atmosphere-fab"
+            type="button"
+            aria-expanded="false"
+            aria-controls="atmosphere-panel"
+            class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-full border border-[var(--border-warm)] bg-[var(--card-bg)] text-[var(--text-main)] shadow-[0_10px_28px_rgba(0,0,0,0.3)] backdrop-blur-md hover:border-[var(--primary)] transition-all cursor-pointer active:scale-95"
+        >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-[var(--primary)]" aria-hidden="true">
+                <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+            </svg>
+            <span class="font-mono-ui text-xs font-medium">Atmosphere</span>
+            <span id="atmosphere-fab-dot" class="w-2 h-2 rounded-full bg-[var(--text-muted)]/40 transition-colors"></span>
+        </button>
+    </div>
+</div>
+
+<style is:global>
+.cozy-mixer-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(217, 155, 82, 0.35) transparent;
+}
+.cozy-mixer-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+.cozy-mixer-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+.cozy-mixer-scroll::-webkit-scrollbar-thumb {
+    background: rgba(217, 155, 82, 0.35);
+    border-radius: 999px;
+}
+input[type="range"].cozy-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    background: var(--border-warm);
+    border-radius: 999px;
+    outline: none;
+}
+input[type="range"].cozy-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--primary);
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(217, 155, 82, 0.45);
+}
+input[type="range"].cozy-slider::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--primary);
+    cursor: pointer;
+}
+</style>
+
+<script is:inline data-swup-ignore-script>
+(function () {
+    if (window.__hearthwoodMixerInit) return;
+    window.__hearthwoodMixerInit = true;
+
+    const STORAGE_KEY = "hearthwood-mixer-volumes";
+    let saved = {};
+    try {
+        saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    } catch {
+        saved = {};
+    }
+
+    function persistVolumes() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+        } catch {
+            // ignore
+        }
+    }
+
+    const panel = document.getElementById("atmosphere-panel");
+    const fab = document.getElementById("atmosphere-fab");
+    const fabDot = document.getElementById("atmosphere-fab-dot");
+    const closeBtn = document.getElementById("mixer-close-btn");
+    const statusPill = document.getElementById("mixer-status-pill");
+
+    const masterSlider = document.getElementById("mixer-master-vol");
+    const masterPct = document.getElementById("mixer-master-pct");
+
+    const toggleRainBtn = document.getElementById("mixer-toggle-rain");
+    const volRainSlider = document.getElementById("mixer-vol-rain");
+    const toggleFireBtn = document.getElementById("mixer-toggle-fire");
+    const volFireSlider = document.getElementById("mixer-vol-fire");
+
+    let masterVolume = typeof saved.master === "number" ? saved.master : 0.8;
+    if (masterSlider) masterSlider.value = String(masterVolume);
+    if (masterPct) masterPct.textContent = `${Math.round(masterVolume * 100)}%`;
+
+    if (volRainSlider && typeof saved.rain === "number") {
+        volRainSlider.value = String(saved.rain);
+    }
+    if (volFireSlider && typeof saved.fire === "number") {
+        volFireSlider.value = String(saved.fire);
+    }
+
+    /* -----------------------------------------
+       WEB AUDIO PROCEDURAL RAIN & CAMPFIRE
+       ----------------------------------------- */
+    let audioCtx = null;
+    let rainActive = false;
+    let rainGain = null;
+    let rainSource = null;
+
+    let fireActive = false;
+    let fireMasterGain = null;
+    let fireRumbleSource = null;
+    let crackleInterval = null;
+
+    function ensureAudioContext() {
+        try {
+            if (!audioCtx) {
+                const Ctx = window.AudioContext || window["webkitAudioContext"];
+                audioCtx = new Ctx();
+            }
+            if (audioCtx.state === "suspended") {
+                audioCtx.resume();
+            }
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    function createNoiseBuffer(durationSeconds) {
+        const sampleRate = audioCtx.sampleRate;
+        const length = sampleRate * durationSeconds;
+        const buffer = audioCtx.createBuffer(1, length, sampleRate);
+        const data = buffer.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < length; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+            b6 = white * 0.115926;
+        }
+        return buffer;
+    }
+
+    function triggerCracklePop() {
+        if (!fireActive || !audioCtx || !fireMasterGain) return;
+        const now = audioCtx.currentTime;
+        const popLen = Math.floor(audioCtx.sampleRate * (0.008 + Math.random() * 0.015));
+        const popBuf = audioCtx.createBuffer(1, popLen, audioCtx.sampleRate);
+        const data = popBuf.getChannelData(0);
+        for (let i = 0; i < popLen; i++) {
+            const env = Math.pow(1 - i / popLen, 2.5);
+            data[i] = (Math.random() * 2 - 1) * env * 0.7;
+        }
+        const popSrc = audioCtx.createBufferSource();
+        popSrc.buffer = popBuf;
+        const bandpass = audioCtx.createBiquadFilter();
+        bandpass.type = "bandpass";
+        bandpass.frequency.value = 1200 + Math.random() * 2600;
+        bandpass.Q.value = 1.5;
+        const popGain = audioCtx.createGain();
+        popGain.gain.value = 0.25 + Math.random() * 0.55;
+        popSrc.connect(bandpass);
+        bandpass.connect(popGain);
+        popGain.connect(fireMasterGain);
+        popSrc.start(now);
+    }
+
+    /* -----------------------------------------
+       HTML5 AUDIO TRACKS (MP3s + LOCAL TRY)
+       ----------------------------------------- */
+    const fileTracks = [];
+    document.querySelectorAll(".mixer-file-row").forEach((row) => {
+        const id = row.getAttribute("data-track-id");
+        const src = row.getAttribute("data-track-src");
+        const toggle = row.querySelector(".mixer-file-toggle");
+        const vol = row.querySelector(".mixer-file-vol");
+        if (!id || !src || !toggle || !vol) return;
+
+        if (typeof saved[id] === "number") {
+            vol.value = String(saved[id]);
+        }
+
+        const audio = new Audio(src);
+        audio.loop = true;
+        audio.preload = "none";
+
+        const entry = { id, audio, toggle, vol, active: false };
+        fileTracks.push(entry);
+
+        toggle.addEventListener("click", () => {
+            if (!entry.active) {
+                audio.volume = Math.min(1, Math.max(0, Number.parseFloat(vol.value) * masterVolume));
+                audio.play().then(() => {
+                    entry.active = true;
+                    syncUI();
+                }).catch(() => {});
+            } else {
+                audio.pause();
+                entry.active = false;
+                syncUI();
+            }
+        });
+
+        vol.addEventListener("input", () => {
+            const v = Number.parseFloat(vol.value);
+            saved[id] = v;
+            persistVolumes();
+            audio.volume = Math.min(1, Math.max(0, v * masterVolume));
+        });
+    });
+
+    // Local visit-only sound
+    const fileInput = document.getElementById("mixer-file-input");
+    const trySoundBtn = document.getElementById("mixer-try-sound-btn");
+    const customRow = document.getElementById("mixer-custom-row");
+    const customName = document.getElementById("mixer-custom-name");
+    const customToggle = document.getElementById("mixer-custom-toggle");
+    const customVol = document.getElementById("mixer-custom-vol");
+    let customAudio = null;
+    let customActive = false;
+    let customObjectUrl = null;
+
+    trySoundBtn?.addEventListener("click", () => fileInput?.click());
+    fileInput?.addEventListener("change", () => {
+        const file = fileInput.files?.[0];
+        if (!file) return;
+        if (customAudio) {
+            customAudio.pause();
+            customAudio = null;
+        }
+        if (customObjectUrl) URL.revokeObjectURL(customObjectUrl);
+        customObjectUrl = URL.createObjectURL(file);
+        customAudio = new Audio(customObjectUrl);
+        customAudio.loop = true;
+        customAudio.volume = Number.parseFloat(customVol?.value || "0.6") * masterVolume;
+        if (customName) customName.textContent = file.name;
+        customRow?.classList.remove("hidden");
+        customAudio.play().then(() => {
+            customActive = true;
+            syncUI();
+        }).catch(() => {});
+    });
+
+    customToggle?.addEventListener("click", () => {
+        if (!customAudio) return;
+        if (customActive) {
+            customAudio.pause();
+            customActive = false;
+        } else {
+            customAudio.volume = Number.parseFloat(customVol?.value || "0.6") * masterVolume;
+            customAudio.play().catch(() => {});
+            customActive = true;
+        }
+        syncUI();
+    });
+
+    customVol?.addEventListener("input", () => {
+        if (customAudio) {
+            customAudio.volume = Math.min(1, Math.max(0, Number.parseFloat(customVol.value) * masterVolume));
+        }
+    });
+
+    function applyAllVolumes() {
+        if (rainGain && audioCtx && volRainSlider) {
+            rainGain.gain.setTargetAtTime(Number.parseFloat(volRainSlider.value) * 0.45 * masterVolume, audioCtx.currentTime, 0.05);
+        }
+        if (fireMasterGain && audioCtx && volFireSlider) {
+            fireMasterGain.gain.setTargetAtTime(Number.parseFloat(volFireSlider.value) * 0.55 * masterVolume, audioCtx.currentTime, 0.05);
+        }
+        for (const t of fileTracks) {
+            t.audio.volume = Math.min(1, Math.max(0, Number.parseFloat(t.vol.value) * masterVolume));
+        }
+        if (customAudio && customVol) {
+            customAudio.volume = Math.min(1, Math.max(0, Number.parseFloat(customVol.value) * masterVolume));
+        }
+    }
+
+    function styleToggle(btn, active, accentVar) {
+        if (!btn) return;
+        btn.textContent = active ? "On" : "Off";
+        btn.setAttribute("aria-pressed", String(active));
+        btn.style.borderColor = active ? `var(${accentVar})` : "var(--border-warm)";
+        btn.style.color = active ? `var(${accentVar})` : "var(--text-muted)";
+        btn.style.backgroundColor = active ? "var(--accent-soft)" : "transparent";
+    }
+
+    function syncUI() {
+        const anyFile = fileTracks.some((t) => t.active);
+        const anyPlaying = rainActive || fireActive || anyFile || customActive;
+
+        if (statusPill) {
+            statusPill.textContent = anyPlaying ? "Playing" : "Quiet";
+            statusPill.style.color = anyPlaying ? "var(--primary)" : "var(--text-muted)";
+        }
+        if (fabDot) {
+            fabDot.style.backgroundColor = anyPlaying ? "var(--primary)" : "rgba(150, 140, 128, 0.4)";
+            fabDot.style.boxShadow = anyPlaying ? "0 0 8px var(--primary)" : "none";
+        }
+
+        styleToggle(toggleRainBtn, rainActive, "--sage");
+        styleToggle(toggleFireBtn, fireActive, "--primary");
+        for (const t of fileTracks) {
+            styleToggle(t.toggle, t.active, "--primary");
+        }
+        styleToggle(customToggle, customActive, "--primary");
+
+        window.dispatchEvent(new CustomEvent("hearthwood:audio-state", {
+            detail: { rainActive, fireActive },
+        }));
+    }
+
+    masterSlider?.addEventListener("input", () => {
+        masterVolume = Number.parseFloat(masterSlider.value);
+        saved.master = masterVolume;
+        persistVolumes();
+        if (masterPct) masterPct.textContent = `${Math.round(masterVolume * 100)}%`;
+        applyAllVolumes();
+    });
+
+    toggleRainBtn?.addEventListener("click", () => {
+        if (!ensureAudioContext()) return;
+        if (!rainActive) {
+            rainSource = audioCtx.createBufferSource();
+            rainSource.buffer = createNoiseBuffer(4);
+            rainSource.loop = true;
+            const lowpass = audioCtx.createBiquadFilter();
+            lowpass.type = "lowpass";
+            lowpass.frequency.value = 1100;
+            rainGain = audioCtx.createGain();
+            rainGain.gain.value = Number.parseFloat(volRainSlider?.value || "0.45") * 0.45 * masterVolume;
+            rainSource.connect(lowpass);
+            lowpass.connect(rainGain);
+            rainGain.connect(audioCtx.destination);
+            rainSource.start();
+            rainActive = true;
+        } else {
+            try { rainSource?.stop(); } catch {}
+            rainSource?.disconnect();
+            rainActive = false;
+        }
+        syncUI();
+    });
+
+    volRainSlider?.addEventListener("input", () => {
+        saved.rain = Number.parseFloat(volRainSlider.value);
+        persistVolumes();
+        applyAllVolumes();
+    });
+
+    toggleFireBtn?.addEventListener("click", () => {
+        if (!ensureAudioContext()) return;
+        if (!fireActive) {
+            fireMasterGain = audioCtx.createGain();
+            fireMasterGain.gain.value = Number.parseFloat(volFireSlider?.value || "0.5") * 0.55 * masterVolume;
+            fireMasterGain.connect(audioCtx.destination);
+
+            fireRumbleSource = audioCtx.createBufferSource();
+            fireRumbleSource.buffer = createNoiseBuffer(3);
+            fireRumbleSource.loop = true;
+            const lowpass = audioCtx.createBiquadFilter();
+            lowpass.type = "lowpass";
+            lowpass.frequency.value = 180;
+            const rumbleGain = audioCtx.createGain();
+            rumbleGain.gain.value = 0.9;
+            fireRumbleSource.connect(lowpass);
+            lowpass.connect(rumbleGain);
+            rumbleGain.connect(fireMasterGain);
+            fireRumbleSource.start();
+
+            fireActive = true;
+            crackleInterval = setInterval(() => {
+                if (Math.random() < 0.65) triggerCracklePop();
+            }, 220);
+        } else {
+            try { fireRumbleSource?.stop(); } catch {}
+            fireRumbleSource?.disconnect();
+            if (crackleInterval) clearInterval(crackleInterval);
+            fireActive = false;
+        }
+        syncUI();
+    });
+
+    volFireSlider?.addEventListener("input", () => {
+        saved.fire = Number.parseFloat(volFireSlider.value);
+        persistVolumes();
+        applyAllVolumes();
+    });
+
+    function setPanelOpen(open) {
+        if (!panel || !fab) return;
+        panel.classList.toggle("hidden", !open);
+        fab.setAttribute("aria-expanded", String(open));
+    }
+
+    fab?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setPanelOpen(panel?.classList.contains("hidden"));
+    });
+    closeBtn?.addEventListener("click", () => setPanelOpen(false));
+    panel?.addEventListener("click", (e) => e.stopPropagation());
+    document.addEventListener("click", () => setPanelOpen(false));
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") setPanelOpen(false);
+    });
+
+    syncUI();
+})();
+</script>

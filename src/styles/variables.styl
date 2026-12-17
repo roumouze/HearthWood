@@ -1,0 +1,95 @@
+:root
+  --radius-large 1rem
+  --content-delay 120ms
+
+/* Define Hearth Morning (:root) and Moonlit Forest (:root.dark) */
+define(vars)
+  :root
+    for key, value in vars
+      {key}: value[0]
+  :root.dark
+    for key, value in vars
+      if length(value) > 1
+        {key}: value[1]
+
+define({
+  --primary: #a86523 #d99b52
+  --sage: #466852 #7ca088
+  --sage-soft: rgba(70, 104, 82, 0.14) rgba(124, 160, 136, 0.15)
+  --accent-soft: rgba(168, 101, 35, 0.13) rgba(217, 155, 82, 0.15)
+
+  --page-bg: #f4efe6 #121411
+  --card-bg: rgba(245, 238, 226, 0.88) rgba(28, 24, 20, 0.84)
+  --card-solid: #efe6d6 #1e1a16
+  --float-panel-bg: #f3ebdd #1d1915
+  --border-warm: rgba(116, 86, 52, 0.2) rgba(217, 155, 82, 0.18)
+
+  --text-main: #2a231c #e8dfd1
+  --text-muted: #65594c #a89d8e
+  --text-faint: rgba(42, 35, 28, 0.5) rgba(232, 223, 209, 0.45)
+
+  --btn-content: #8f5319 #e0a763
+  --btn-regular-bg: rgba(168, 101, 35, 0.12) rgba(217, 155, 82, 0.14)
+  --btn-regular-bg-hover: rgba(168, 101, 35, 0.2) rgba(217, 155, 82, 0.23)
+  --btn-regular-bg-active: rgba(168, 101, 35, 0.28) rgba(217, 155, 82, 0.32)
+
+  --btn-plain-bg-hover: rgba(168, 101, 35, 0.1) rgba(217, 155, 82, 0.12)
+  --btn-plain-bg-active: rgba(168, 101, 35, 0.18) rgba(217, 155, 82, 0.2)
+
+  --btn-card-bg-hover: rgba(235, 225, 208, 0.94) rgba(38, 32, 27, 0.92)
+  --btn-card-bg-active: rgba(226, 214, 194, 0.97) rgba(46, 39, 32, 0.96)
+
+  --enter-btn-bg: var(--btn-regular-bg)
+  --enter-btn-bg-hover: var(--btn-regular-bg-hover)
+  --enter-btn-bg-active: var(--btn-regular-bg-active)
+
+  --deep-text: #2a231c #141210
+  --title-active: #8f5319 #f0b975
+
+  --line-divider: rgba(116, 86, 52, 0.16) rgba(217, 155, 82, 0.16)
+  --line-color: rgba(116, 86, 52, 0.2) rgba(217, 155, 82, 0.2)
+  --meta-divider: rgba(116, 86, 52, 0.35) rgba(232, 223, 209, 0.28)
+
+  --inline-code-bg: var(--btn-regular-bg)
+  --inline-code-color: var(--btn-content)
+  --selection-bg: rgba(168, 101, 35, 0.22) rgba(217, 155, 82, 0.28)
+  --codeblock-selection: rgba(217, 155, 82, 0.28)
+  --codeblock-bg: #231e19 #191612
+  --codeblock-topbar-bg: #322a22 #14110e
+
+  --license-block-bg: rgba(116, 86, 52, 0.05) var(--codeblock-bg)
+
+  --link-underline: rgba(168, 101, 35, 0.45) rgba(217, 155, 82, 0.45)
+  --link-hover: rgba(168, 101, 35, 0.85) rgba(217, 155, 82, 0.85)
+  --link-active: rgba(168, 101, 35, 1) rgba(217, 155, 82, 1)
+
+  --scrollbar-bg-light: rgba(116, 86, 52, 0.35)
+  --scrollbar-bg-hover-light: rgba(116, 86, 52, 0.5)
+  --scrollbar-bg-active-light: rgba(116, 86, 52, 0.65)
+
+  --scrollbar-bg-dark: rgba(217, 155, 82, 0.32)
+  --scrollbar-bg-hover-dark: rgba(217, 155, 82, 0.48)
+  --scrollbar-bg-active-dark: rgba(217, 155, 82, 0.62)
+
+  --scrollbar-bg: var(--scrollbar-bg-light) var(--scrollbar-bg-dark)
+  --scrollbar-bg-hover: var(--scrollbar-bg-hover-light) var(--scrollbar-bg-hover-dark)
+  --scrollbar-bg-active: var(--scrollbar-bg-active-light) var(--scrollbar-bg-active-dark)
+
+  --display-light-icon: 1 0
+  --display-dark-icon: 0 1
+
+  --admonitions-color-tip: #466852 #7ca088
+  --admonitions-color-note: #a86523 #d99b52
+  --admonitions-color-important: #8c5a3c #c98c63
+  --admonitions-color-warning: #b5742e #e3a857
+  --admonitions-color-caution: #9e4737 #d96b52
+
+  --toc-badge-bg: var(--btn-regular-bg)
+  --toc-btn-hover: var(--btn-plain-bg-hover)
+  --toc-btn-active: var(--btn-plain-bg-active)
+  --toc-width: calc((100vw - var(--page-width)) / 2 - 1rem)
+  --toc-item-active: var(--primary)
+
+  --scene-veil: linear-gradient(180deg, rgba(244, 239, 230, 0.76) 0%, rgba(242, 235, 223, 0.84) 50%, rgba(244, 239, 230, 0.91) 100%) linear-gradient(180deg, rgba(16, 17, 14, 0.7) 0%, rgba(18, 16, 13, 0.78) 50%, rgba(15, 16, 13, 0.88) 100%)
+  --lantern-glow: rgba(181, 116, 46, 0.1) rgba(217, 155, 82, 0.12)
+})

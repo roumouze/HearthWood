@@ -1,0 +1,129 @@
+---
+import { getCollection } from "astro:content";
+import { getCategoryUrl } from "@utils/url-utils";
+
+const posts = await getCollection("posts", ({ data }) =>
+	import.meta.env.PROD ? data.draft !== true : true,
+);
+
+const counts = new Map<string, number>();
+for (const post of posts) {
+	const cat = (post.data.category || "").trim();
+	if (cat) counts.set(cat, (counts.get(cat) || 0) + 1);
+}
+
+const journals = [
+	{
+		name: "Quiet Hours",
+		subtitle: "feelings",
+		spine: "linear-gradient(145deg, #3c5445 0%, #2a3c31 100%)",
+		trim: "#9ec2aa",
+		emblem: "moon",
+	},
+	{
+		name: "Dream Log",
+		subtitle: "dreams I see at night",
+		spine: "linear-gradient(145deg, #3a3e59 0%, #26293d 100%)",
+		trim: "#c9b382",
+		emblem: "star",
+	},
+	{
+		name: "Someday",
+		subtitle: "things I hope to build and live",
+		spine: "linear-gradient(145deg, #7c4d25 0%, #583518 100%)",
+		trim: "#f0c27b",
+		emblem: "lantern",
+	},
+	{
+		name: "Cozy Worlds",
+		subtitle: "games and places that feel like home",
+		spine: "linear-gradient(145deg, #5c3a2c 0%, #3e261d 100%)",
+		trim: "#d8a878",
+		emblem: "hearth",
+	},
+];
+---
+
+<section class="card-base px-5 sm:px-8 pt-6 pb-5 mb-4 onload-animation" aria-label="Journals on the wooden shelf">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 mb-5">
+        <div>
+            <p class="font-mono-ui text-[11px] uppercase tracking-[0.2em] text-[var(--primary)] mb-1">
+                From the Room Window
+            </p>
+            <h1 class="font-display text-2xl sm:text-[1.75rem] font-semibold text-[var(--text-main)]">
+                Four Journals on the Shelf
+            </h1>
+        </div>
+        <span class="font-mono-ui text-xs text-[var(--text-muted)]">
+            Stories kept by the fire
+        </span>
+    </div>
+
+    <!-- Four Books -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 px-1 sm:px-2 items-end">
+        {journals.map((book) => {
+            const count = counts.get(book.name) || 0;
+            return (
+                <a
+                    href={getCategoryUrl(book.name)}
+                    class="journal-book group relative flex flex-col justify-between rounded-r-xl rounded-l-[4px] p-3.5 sm:p-4 min-h-[11.5rem] sm:min-h-[12.5rem] transition-all duration-300 hover:-translate-y-2 focus-visible:-translate-y-2 shadow-[0_8px_18px_rgba(0,0,0,0.28)]"
+                    style={`background: ${book.spine}; border: 1px solid rgba(255, 240, 214, 0.14); border-left: 5px solid rgba(0, 0, 0, 0.28);`}
+                >
+                    <!-- Book spine highlight & top gilt bands -->
+                    <span class="pointer-events-none absolute inset-y-0 left-1 w-px bg-white/15"></span>
+                    <span class="pointer-events-none absolute top-3 left-3 right-3 h-px opacity-35" style={`background: ${book.trim};`}></span>
+
+                    <div class="relative z-10 pt-2">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-black/20" style={`color: ${book.trim};`}>
+                                {book.emblem === "moon" && (
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+                                )}
+                                {book.emblem === "star" && (
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z" /></svg>
+                                )}
+                                {book.emblem === "lantern" && (
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4h6M7 8h10l-1 11a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2L7 8Z" /><circle cx="12" cy="13.5" r="1.4" fill="currentColor" /></svg>
+                                )}
+                                {book.emblem === "hearth" && (
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c3 3.5 5 6.5 5 10a5 5 0 1 1-10 0c0-3.5 2-6.5 5-10Z" /></svg>
+                                )}
+                            </span>
+                            <span class="font-mono-ui text-[10px] px-1.5 py-0.5 rounded bg-black/25 text-[#f3ead8]/80">
+                                {count} {count === 1 ? "entry" : "entries"}
+                            </span>
+                        </div>
+
+                        <h2 class="font-display text-base sm:text-lg font-semibold leading-snug text-[#f6efe2] group-hover:text-[#ffe0ad] transition-colors">
+                            {book.name}
+                        </h2>
+                        <p class="text-xs leading-snug text-[#e8dcc8]/80 mt-1">
+                            {book.subtitle}
+                        </p>
+                    </div>
+
+                    <!-- Bottom gold foil rule -->
+                    <div class="relative z-10 pt-3 mt-2 border-t border-white/10 flex items-center justify-between text-[11px] font-mono-ui" style={`color: ${book.trim};`}>
+                        <span>Open</span>
+                        <span class="transition-transform group-hover:translate-x-1">&rarr;</span>
+                    </div>
+
+                    <!-- Subtle ribbon bookmark peeking at bottom -->
+                    <span
+                        class="pointer-events-none absolute -bottom-1.5 right-4 w-2.5 h-3.5 rounded-b-sm opacity-90 shadow-sm"
+                        style={`background: ${book.trim}; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);`}
+                    ></span>
+                </a>
+            );
+        })}
+    </div>
+
+    <!-- Carved Walnut Wooden Shelf Plank -->
+    <div class="mt-1.5 relative">
+        <div
+            class="h-4 w-full rounded-md shadow-[0_8px_16px_rgba(0,0,0,0.35)]"
+            style="background: linear-gradient(180deg, #6b462b 0%, #4d301c 55%, #372113 100%); border-top: 1px solid rgba(255, 224, 178, 0.22); border-bottom: 1px solid rgba(0, 0, 0, 0.45);"
+        ></div>
+        <div class="mx-4 h-2 rounded-b-lg bg-black/25 blur-[2px]"></div>
+    </div>
+</section>

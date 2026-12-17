@@ -1,0 +1,555 @@
+---
+import { url } from "../utils/url-utils";
+const scenesBase = url("/scenes/");
+---
+
+<!-- Persistent Living Scene Backdrop (lives outside Swup containers) -->
+<div id="living-scene-backdrop" class="fixed inset-0 z-0 pointer-events-none overflow-hidden transition-opacity duration-700" aria-hidden="true">
+    <div id="scene-fallback-gradient" class="absolute inset-0"></div>
+    <div id="scene-layer-a" class="scene-layer scene-layer-drift absolute inset-0 bg-cover bg-center opacity-0 transition-opacity duration-[1500ms] ease-in-out"></div>
+    <div id="scene-layer-b" class="scene-layer scene-layer-drift absolute inset-0 bg-cover bg-center opacity-0 transition-opacity duration-[1500ms] ease-in-out"></div>
+    <div id="scene-veil" class="absolute inset-0 transition-colors duration-500" style="background: var(--scene-veil);"></div>
+</div>
+
+<!-- Soft Lantern Top Glow & Paper Grain -->
+<div class="lantern-top-glow" aria-hidden="true"></div>
+<div class="paper-grain" aria-hidden="true"></div>
+
+<!-- Audio-linked Window Rain & Hearth Flicker Overlays -->
+<div id="rain-window-overlay" class="fixed inset-0 z-[2] pointer-events-none opacity-0 transition-opacity duration-700" aria-hidden="true"></div>
+<div id="hearth-ember-overlay" class="fixed inset-x-0 bottom-0 h-56 z-[2] pointer-events-none opacity-0 transition-opacity duration-700" aria-hidden="true"></div>
+
+<!-- Unified Atmosphere & Firefly Canvas -->
+<canvas id="atmosphere-canvas" class="fixed inset-0 z-[3] w-full h-full pointer-events-none" aria-hidden="true"></canvas>
+
+<style is:global>
+#scene-fallback-gradient {
+    background:
+        radial-gradient(circle at 22% 24%, rgba(107, 142, 120, 0.2), transparent 55%),
+        radial-gradient(circle at 78% 30%, rgba(217, 155, 82, 0.16), transparent 55%),
+        var(--page-bg);
+}
+
+#rain-window-overlay {
+    background:
+        radial-gradient(circle at 50% 0%, rgba(124, 160, 136, 0.12), transparent 60%),
+        repeating-linear-gradient(
+            105deg,
+            transparent 0px,
+            transparent 34px,
+            rgba(210, 225, 220, 0.04) 35px,
+            transparent 36px
+        );
+    backdrop-filter: saturate(1.03);
+}
+#rain-window-overlay.active {
+    opacity: 1;
+}
+
+@keyframes hearthPulse {
+    0%, 100% { opacity: 0.55; transform: scaleY(1); }
+    35% { opacity: 0.78; transform: scaleY(1.04); }
+    70% { opacity: 0.48; transform: scaleY(0.98); }
+}
+#hearth-ember-overlay {
+    background: radial-gradient(ellipse at 50% 100%, rgba(232, 134, 58, 0.28) 0%, rgba(217, 155, 82, 0.12) 45%, transparent 75%);
+    transform-origin: bottom center;
+}
+#hearth-ember-overlay.active {
+    opacity: 1;
+    animation: hearthPulse 2.8s ease-in-out infinite;
+}
+html.calm-mode #hearth-ember-overlay.active {
+    animation: none;
+}
+</style>
+
+<script is:inline data-swup-ignore-script define:vars={{ scenesBase }}>
+(function () {
+    if (window.__hearthwoodBackdropInit) return;
+    window.__hearthwoodBackdropInit = true;
+
+    const SCENE_ALIASES = {
+        "dragon-sky": "dragon",
+    };
+
+    const MOOD_ALIASES = {
+        winter: "snow",
+    };
+
+    const layerA = document.getElementById("scene-layer-a");
+    const layerB = document.getElementById("scene-layer-b");
+    const rainOverlay = document.getElementById("rain-window-overlay");
+    const hearthOverlay = document.getElementById("hearth-ember-overlay");
+    const canvas = document.getElementById("atmosphere-canvas");
+    const ctx = canvas ? canvas.getContext("2d") : null;
+
+    let activeLayer = "a";
+    let currentSceneImage = "";
+    let currentMood = "fireflies";
+    let audioRainActive = false;
+    let audioFireActive = false;
+    let pointer = { x: -9999, y: -9999, active: false };
+    let rafId = null;
+
+    function isCalm() {
+        return document.documentElement.classList.contains("calm-mode") ||
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+
+    function resolveSceneUrl(imageName) {
+        if (!imageName) return "";
+        const clean = imageName.trim().toLowerCase().replace(/\.(webp|jpg|jpeg|png)$/i, "");
+        const mapped = SCENE_ALIASES[clean] || clean;
+        return `${scenesBase}${encodeURIComponent(mapped)}.webp`;
+    }
+
+    function setScene(imageName, moodName) {
+        const nextMood = MOOD_ALIASES[(moodName || "fireflies").toLowerCase()] || (moodName || "fireflies").toLowerCase();
+        if (nextMood !== currentMood) {
+            currentMood = nextMood;
+            initMoodParticles();
+        }
+
+        const cleanImg = (imageName || "").trim();
+        if (!cleanImg || cleanImg === currentSceneImage) return;
+        currentSceneImage = cleanImg;
+
+        const imgUrl = resolveSceneUrl(cleanImg);
+        const preloader = new Image();
+        preloader.decoding = "async";
+        preloader.onload = () => {
+            if (currentSceneImage !== cleanImg) return;
+            const incoming = activeLayer === "a" ? layerB : layerA;
+            const outgoing = activeLayer === "a" ? layerA : layerB;
+            if (!incoming || !outgoing) return;
+            incoming.style.backgroundImage = `url("${imgUrl}")`;
+            incoming.classList.remove("opacity-0");
+            incoming.classList.add("opacity-100");
+            outgoing.classList.remove("opacity-100");
+            outgoing.classList.add("opacity-0");
+            activeLayer = activeLayer === "a" ? "b" : "a";
+        };
+        preloader.onerror = () => {
+            // Graceful fallback to theme gradient when image is missing
+            if (currentSceneImage !== cleanImg) return;
+            layerA?.classList.add("opacity-0");
+            layerA?.classList.remove("opacity-100");
+            layerB?.classList.add("opacity-0");
+            layerB?.classList.remove("opacity-100");
+        };
+        preloader.src = imgUrl;
+    }
+
+    /* -----------------------------------------
+       SCROLL-DRIVEN SCENE TRIGGERS
+       ----------------------------------------- */
+    let markers = [];
+    let tickingScroll = false;
+
+    function evaluateScrollScene() {
+        tickingScroll = false;
+        if (!markers.length) {
+            setScene("forest", "fireflies");
+            return;
+        }
+        const triggerLine = window.innerHeight * 0.48;
+        let chosen = markers[0];
+        for (const el of markers) {
+            const rect = el.getBoundingClientRect();
+            if (rect.top <= triggerLine) {
+                chosen = el;
+            } else {
+                break;
+            }
+        }
+        const img = chosen.getAttribute("data-scene-image") || "forest";
+        const mood = chosen.getAttribute("data-scene-mood") || "fireflies";
+        setScene(img, mood);
+    }
+
+    function onScrollScene() {
+        if (tickingScroll) return;
+        tickingScroll = true;
+        requestAnimationFrame(evaluateScrollScene);
+    }
+
+    function bindPageScenes() {
+        markers = Array.from(document.querySelectorAll("#swup-container .hearthwood-scene-marker"));
+        if (!markers.length) {
+            setScene("forest", "fireflies");
+        } else {
+            evaluateScrollScene();
+        }
+        bindLeaveLanternButtons();
+    }
+
+    window.addEventListener("scroll", onScrollScene, { passive: true });
+
+    /* -----------------------------------------
+       LEAVE A LANTERN INTERACTION
+       ----------------------------------------- */
+    const floatingLanterns = [];
+
+    function spawnFloatingLantern(startX, startY) {
+        if (isCalm()) return;
+        floatingLanterns.push({
+            x: startX,
+            y: startY,
+            vx: (Math.random() - 0.5) * 0.35,
+            vy: -0.9 - Math.random() * 0.5,
+            swayPhase: Math.random() * Math.PI * 2,
+            alpha: 0.95,
+            scale: 0.9 + Math.random() * 0.3,
+        });
+    }
+
+    function bindLeaveLanternButtons() {
+        const buttons = document.querySelectorAll(".leave-lantern-btn");
+        buttons.forEach((btn) => {
+            const slug = btn.getAttribute("data-lantern-slug") || "story";
+            const countKey = `hearthwood-lantern-count:${slug}`;
+            const litKey = `hearthwood-lantern-lit:${slug}`;
+            const countEl = btn.querySelector(".leave-lantern-count");
+            const labelEl = btn.querySelector(".leave-lantern-label");
+
+            let count = Number.parseInt(localStorage.getItem(countKey) || "1", 10);
+            if (Number.isNaN(count) || count < 0) count = 1;
+            const alreadyLit = localStorage.getItem(litKey) === "true";
+
+            if (countEl) countEl.textContent = String(count);
+            if (labelEl) labelEl.textContent = alreadyLit ? "Lantern Floating" : "Leave a Lantern";
+            btn.classList.toggle("border-[var(--primary)]", alreadyLit);
+
+            btn.onclick = () => {
+                count += 1;
+                localStorage.setItem(countKey, String(count));
+                localStorage.setItem(litKey, "true");
+                if (countEl) countEl.textContent = String(count);
+                if (labelEl) labelEl.textContent = "Lantern Floating";
+                btn.classList.add("border-[var(--primary)]");
+
+                const rect = btn.getBoundingClientRect();
+                spawnFloatingLantern(rect.left + rect.width / 2, rect.top);
+            };
+        });
+    }
+
+    /* -----------------------------------------
+       ATMOSPHERE PARTICLE ENGINE
+       ----------------------------------------- */
+    let particles = [];
+    let audioEmbers = [];
+    let windowDrops = [];
+
+    function resizeCanvas() {
+        if (!canvas) return;
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+
+    function initMoodParticles() {
+        if (!canvas) return;
+        particles = [];
+        const w = canvas.width || window.innerWidth;
+        const h = canvas.height || window.innerHeight;
+        const count =
+            currentMood === "rain" ? 75 :
+            currentMood === "snow" ? 55 :
+            currentMood === "stars" ? 50 :
+            currentMood === "embers" ? 36 : 28;
+
+        for (let i = 0; i < count; i++) {
+            particles.push({
+                x: Math.random() * w,
+                y: Math.random() * h,
+                r: currentMood === "snow" ? 1.4 + Math.random() * 2.4 :
+                   currentMood === "stars" ? 0.8 + Math.random() * 1.4 :
+                   1.2 + Math.random() * 2.0,
+                vx: currentMood === "rain" ? -0.9 - Math.random() * 0.5 :
+                    currentMood === "snow" ? (Math.random() - 0.5) * 0.5 :
+                    (Math.random() - 0.5) * 0.3,
+                vy: currentMood === "rain" ? 7 + Math.random() * 4 :
+                    currentMood === "snow" ? 0.55 + Math.random() * 0.9 :
+                    currentMood === "embers" ? -0.6 - Math.random() * 0.9 :
+                    currentMood === "stars" ? 0 :
+                    -0.1 - Math.random() * 0.25,
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.012 + Math.random() * 0.02,
+            });
+        }
+    }
+
+    function syncAudioAtmosphere() {
+        rainOverlay?.classList.toggle("active", audioRainActive && !isCalm());
+        hearthOverlay?.classList.toggle("active", audioFireActive && !isCalm());
+
+        if (audioFireActive && audioEmbers.length === 0 && canvas) {
+            for (let i = 0; i < 20; i++) {
+                audioEmbers.push({
+                    x: Math.random() * canvas.width,
+                    y: canvas.height - Math.random() * 120,
+                    vy: -0.7 - Math.random() * 1.1,
+                    vx: (Math.random() - 0.5) * 0.4,
+                    r: 1 + Math.random() * 1.8,
+                    life: Math.random(),
+                });
+            }
+        } else if (!audioFireActive) {
+            audioEmbers = [];
+        }
+
+        if (audioRainActive && windowDrops.length === 0 && canvas) {
+            for (let i = 0; i < 24; i++) {
+                windowDrops.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    vy: 0.35 + Math.random() * 0.85,
+                    len: 8 + Math.random() * 16,
+                    alpha: 0.14 + Math.random() * 0.18,
+                });
+            }
+        } else if (!audioRainActive) {
+            windowDrops = [];
+        }
+    }
+
+    function drawFrame() {
+        if (!ctx || !canvas) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (isCalm()) {
+            rafId = null;
+            return;
+        }
+
+        const isDark = document.documentElement.classList.contains("dark");
+        const w = canvas.width;
+        const h = canvas.height;
+
+        // 1. Mood Particles
+        for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            p.phase += p.speed;
+
+            if (currentMood === "fireflies") {
+                p.x += p.vx + Math.sin(p.phase) * 0.16;
+                p.y += p.vy + Math.cos(p.phase * 0.8) * 0.08;
+                if (pointer.active) {
+                    const dx = pointer.x - p.x;
+                    const dy = pointer.y - p.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 18 && dist < 240) {
+                        const pull = (1 - dist / 240) * 0.35;
+                        p.x += (dx / dist) * pull;
+                        p.y += (dy / dist) * pull;
+                    }
+                }
+            } else if (currentMood === "snow") {
+                p.x += p.vx + Math.sin(p.phase) * 0.35;
+                p.y += p.vy;
+            } else if (currentMood === "embers") {
+                p.x += p.vx + Math.sin(p.phase) * 0.3;
+                p.y += p.vy;
+            } else if (currentMood === "rain") {
+                p.x += p.vx;
+                p.y += p.vy;
+            }
+
+            // Wrap
+            if (p.y < -16) p.y = h + 16;
+            if (p.y > h + 16) p.y = -16;
+            if (p.x < -16) p.x = w + 16;
+            if (p.x > w + 16) p.x = -16;
+
+            const pulse = (Math.sin(p.phase) + 1) / 2;
+
+            if (currentMood === "rain") {
+                ctx.beginPath();
+                ctx.strokeStyle = isDark ? "rgba(186, 206, 202, 0.25)" : "rgba(70, 104, 82, 0.22)";
+                ctx.lineWidth = 1;
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(p.x - 2, p.y + 13);
+                ctx.stroke();
+            } else if (currentMood === "snow") {
+                ctx.beginPath();
+                ctx.fillStyle = isDark ? `rgba(240, 236, 228, ${0.28 + pulse * 0.35})` : `rgba(110, 100, 88, ${0.2 + pulse * 0.2})`;
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (currentMood === "stars") {
+                ctx.beginPath();
+                ctx.fillStyle = isDark ? `rgba(246, 224, 180, ${0.15 + pulse * 0.55})` : `rgba(168, 101, 35, ${0.1 + pulse * 0.2})`;
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (currentMood === "embers") {
+                ctx.beginPath();
+                ctx.fillStyle = `rgba(235, 140, 62, ${0.28 + pulse * 0.5})`;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = "rgba(232, 134, 58, 0.65)";
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            } else {
+                // Fireflies
+                const alpha = isDark ? 0.16 + pulse * 0.48 : 0.12 + pulse * 0.24;
+                ctx.beginPath();
+                ctx.fillStyle = isDark ? `rgba(235, 180, 95, ${alpha})` : `rgba(168, 101, 35, ${alpha})`;
+                ctx.shadowBlur = isDark ? 10 : 4;
+                ctx.shadowColor = "rgba(217, 155, 82, 0.7)";
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        // 2. Audio-reactive Campfire Embers
+        if (audioFireActive) {
+            for (const e of audioEmbers) {
+                e.y += e.vy;
+                e.x += e.vx + Math.sin(e.y * 0.04) * 0.25;
+                e.life += 0.008;
+                if (e.y < h * 0.55 || e.life >= 1) {
+                    e.x = Math.random() * w;
+                    e.y = h + 6;
+                    e.life = 0;
+                }
+                const a = Math.sin(e.life * Math.PI) * 0.75;
+                ctx.beginPath();
+                ctx.fillStyle = `rgba(242, 168, 82, ${a})`;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = "rgba(235, 130, 52, 0.8)";
+                ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        // 3. Audio-reactive Window Raindrops
+        if (audioRainActive) {
+            for (const d of windowDrops) {
+                d.y += d.vy;
+                if (d.y > h + 20) {
+                    d.y = -20;
+                    d.x = Math.random() * w;
+                }
+                ctx.beginPath();
+                ctx.strokeStyle = isDark ? `rgba(205, 224, 220, ${d.alpha})` : `rgba(70, 104, 82, ${d.alpha})`;
+                ctx.lineWidth = 1.4;
+                ctx.lineCap = "round";
+                ctx.moveTo(d.x, d.y);
+                ctx.lineTo(d.x, d.y + d.len);
+                ctx.stroke();
+            }
+        }
+
+        // 4. Floating "Leave a Lantern" lanterns rising into the sky
+        for (let i = floatingLanterns.length - 1; i >= 0; i--) {
+            const l = floatingLanterns[i];
+            l.swayPhase += 0.03;
+            l.x += l.vx + Math.sin(l.swayPhase) * 0.35;
+            l.y += l.vy;
+            if (l.y < 140) l.alpha -= 0.009;
+            if (l.y < -40 || l.alpha <= 0) {
+                floatingLanterns.splice(i, 1);
+                continue;
+            }
+            ctx.save();
+            ctx.translate(l.x, l.y);
+            ctx.scale(l.scale, l.scale);
+            ctx.globalAlpha = Math.max(0, l.alpha);
+
+            // Soft amber glow
+            ctx.beginPath();
+            ctx.fillStyle = "rgba(242, 184, 102, 0.25)";
+            ctx.arc(0, 0, 18, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Lantern body
+            ctx.fillStyle = "rgba(217, 155, 82, 0.9)";
+            ctx.strokeStyle = "#fff2c6";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.roundRect(-7, -10, 14, 18, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            // Inner flame core
+            ctx.fillStyle = "#fff7d6";
+            ctx.beginPath();
+            ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        rafId = requestAnimationFrame(drawFrame);
+    }
+
+    function ensureAnimating() {
+        if (isCalm()) {
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+            if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
+            return;
+        }
+        if (!rafId) {
+            rafId = requestAnimationFrame(drawFrame);
+        }
+    }
+
+    // Pointer / Touch attraction for fireflies
+    window.addEventListener("pointermove", (e) => {
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.active = true;
+    }, { passive: true });
+    window.addEventListener("pointerleave", () => {
+        pointer.active = false;
+    }, { passive: true });
+    window.addEventListener("touchmove", (e) => {
+        if (e.touches[0]) {
+            pointer.x = e.touches[0].clientX;
+            pointer.y = e.touches[0].clientY;
+            pointer.active = true;
+        }
+    }, { passive: true });
+
+    window.addEventListener("hearthwood:audio-state", (e) => {
+        const detail = e.detail || {};
+        audioRainActive = !!detail.rainActive;
+        audioFireActive = !!detail.fireActive;
+        syncAudioAtmosphere();
+    });
+
+    window.addEventListener("hearthwood:calm-change", () => {
+        syncAudioAtmosphere();
+        ensureAnimating();
+    });
+
+    window.addEventListener("resize", () => {
+        resizeCanvas();
+        initMoodParticles();
+    });
+
+    // Swup hooks
+    function registerSwup() {
+        if (!window.swup?.hooks) return;
+        window.swup.hooks.on("page:view", bindPageScenes);
+    }
+    if (window.swup?.hooks) {
+        registerSwup();
+    } else {
+        document.addEventListener("swup:enable", registerSwup);
+    }
+
+    resizeCanvas();
+    initMoodParticles();
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bindPageScenes, { once: true });
+    } else {
+        bindPageScenes();
+    }
+    ensureAnimating();
+})();
+</script>

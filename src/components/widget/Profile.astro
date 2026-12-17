@@ -1,0 +1,49 @@
+---
+import { profileConfig, siteConfig } from "../../config";
+import { url } from "../../utils/url-utils";
+
+const config = profileConfig;
+---
+<div class="card-base p-4">
+    <a aria-label="Go to About Page" href={url('/about/')}
+       class="group block relative mx-auto mt-1 mb-4 max-w-[11rem] lg:max-w-none overflow-hidden rounded-xl active:scale-[0.98] transition border border-[var(--border-warm)]"
+       style="background: radial-gradient(circle at 50% 42%, rgba(217, 155, 82, 0.18), rgba(24, 20, 16, 0.72) 75%);"
+    >
+        <div class="aspect-square w-full flex items-center justify-center p-5 relative">
+            <!-- Subtle stars inside the window -->
+            <span class="absolute top-5 left-6 w-1 h-1 rounded-full bg-[var(--primary)] opacity-55"></span>
+            <span class="absolute top-8 right-7 w-1.5 h-1.5 rounded-full bg-[var(--primary)] opacity-40"></span>
+            <span class="absolute bottom-8 left-7 w-1 h-1 rounded-full bg-[var(--sage)] opacity-50"></span>
+
+            <!-- Simple Lantern Illustration -->
+            <svg viewBox="0 0 120 120" class="w-28 h-28 drop-shadow-[0_0_18px_rgba(217,155,82,0.35)] transition-transform duration-500 group-hover:scale-105" fill="none" aria-label="Lantern illustration">
+                <!-- Warm aura -->
+                <circle cx="60" cy="66" r="32" fill="#d99b52" fill-opacity="0.16" />
+                <!-- Hook & ring -->
+                <path d="M53 20a7 7 0 0 1 14 0" stroke="#c8924d" stroke-width="3" stroke-linecap="round" />
+                <circle cx="60" cy="24" r="3.5" stroke="#c8924d" stroke-width="2.5" />
+                <!-- Lantern roof -->
+                <path d="M36 42h48l-6-12H42l-6 12Z" fill="#3b2d22" stroke="#d99b52" stroke-width="2.5" stroke-linejoin="round" />
+                <path d="M32 42h56" stroke="#d99b52" stroke-width="3" stroke-linecap="round" />
+                <!-- Glass cage -->
+                <path d="M40 42h40l-4 46a4 4 0 0 1-4 4H48a4 4 0 0 1-4-4l-4-46Z" fill="#211b15" fill-opacity="0.72" stroke="#d99b52" stroke-width="2.5" stroke-linejoin="round" />
+                <!-- Cage ribs -->
+                <path d="M51 42l1.5 50M69 42l-1.5 50" stroke="#d99b52" stroke-opacity="0.45" stroke-width="1.8" />
+                <!-- Candle & flame -->
+                <rect x="55" y="72" width="10" height="16" rx="2" fill="#efe2cc" />
+                <path class="flame-outer" d="M60 51c4.5 5.5 7 10 7 14a7 7 0 1 1-14 0c0-4 2.5-8.5 7-14Z" fill="#e89a42" />
+                <path class="flame-inner" d="M60 56c2.5 3.5 4 6 4 8.5a4 4 0 1 1-8 0c0-2.5 1.5-5 4-8.5Z" fill="#fff2be" />
+                <!-- Base -->
+                <path d="M38 92h44" stroke="#d99b52" stroke-width="3" stroke-linecap="round" />
+                <path d="M44 96h32" stroke="#8a6235" stroke-width="2.5" stroke-linecap="round" />
+            </svg>
+        </div>
+    </a>
+
+    <div class="px-1 text-center">
+        <div class="font-display font-semibold text-xl mb-1 text-[var(--text-main)]">{config.name}</div>
+        <div class="text-xs font-mono-ui uppercase tracking-widest text-[var(--primary)] mb-2.5">{siteConfig.subtitle}</div>
+        <div class="h-0.5 w-8 bg-[var(--primary)]/50 mx-auto rounded-full mb-3"></div>
+        <p class="text-sm leading-relaxed text-[var(--text-muted)]">{config.bio}</p>
+    </div>
+</div>

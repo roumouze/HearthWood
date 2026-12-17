@@ -1,0 +1,106 @@
+---
+import { dreams } from "../data/dreams";
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+
+const litCount = dreams.filter((d) => d.lit).length;
+const waitingCount = dreams.length - litCount;
+---
+
+<MainGridLayout title="Lantern Wall" description="Dreams kept as lanterns — waiting softly until they come true.">
+    <div class="card-base px-6 sm:px-9 py-7 mb-4 onload-animation">
+        <header class="mb-8 pb-6 border-b border-[var(--line-divider)]">
+            <p class="font-mono-ui text-xs uppercase tracking-[0.2em] text-[var(--primary)] mb-2">
+                Lantern Wall
+            </p>
+            <h1 class="font-display text-3xl sm:text-4xl font-semibold text-[var(--text-main)] mb-3">
+                Dreams Kept by the Window
+            </h1>
+            <p class="text-[var(--text-muted)] leading-relaxed max-w-2xl">
+                Each lantern holds a quiet wish. Some are still waiting in the dark; others have found their flame.
+            </p>
+
+            <div class="flex flex-wrap gap-3 mt-4 font-mono-ui text-xs">
+                <span class="px-3 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--primary)] border border-[var(--border-warm)]">
+                    {litCount} lit
+                </span>
+                <span class="px-3 py-1 rounded-full bg-[var(--sage-soft)] text-[var(--sage)] border border-[var(--border-warm)]">
+                    {waitingCount} waiting
+                </span>
+            </div>
+        </header>
+
+        <!-- Hanging Lanterns Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
+            {dreams.map((dream) => (
+                <article
+                    class:list={[
+                        "relative flex flex-col items-center text-center rounded-2xl p-6 transition-all duration-300 border",
+                        dream.lit
+                            ? "border-[var(--primary)]/45 shadow-[0_0_28px_rgba(217,155,82,0.16)]"
+                            : "border-[var(--border-warm)] opacity-85",
+                    ]}
+                    style={
+                        dream.lit
+                            ? "background: radial-gradient(circle at 50% 24%, rgba(217, 155, 82, 0.16), transparent 65%), var(--card-solid);"
+                            : "background: var(--card-solid);"
+                    }
+                >
+                    <!-- Hanging cord -->
+                    <span class="w-px h-5 bg-[var(--border-warm)] -mt-6 mb-1" aria-hidden="true"></span>
+
+                    <!-- Lantern SVG -->
+                    <div class="relative mb-4">
+                        {dream.lit && (
+                            <span
+                                class="absolute inset-0 rounded-full blur-xl opacity-50 pointer-events-none"
+                                style="background: radial-gradient(circle, #f2b866 0%, transparent 70%);"
+                                aria-hidden="true"
+                            ></span>
+                        )}
+                        <svg width="72" height="84" viewBox="0 0 72 84" fill="none" aria-hidden="true" class="relative z-10">
+                            <path d="M27 12h18" stroke={dream.lit ? "#d99b52" : "#7a7064"} stroke-width="2.2" stroke-linecap="round" />
+                            <path d="M31 12V7h10v5" stroke={dream.lit ? "#d99b52" : "#7a7064"} stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M22 22h28l-5-10H27l-5 10Z" fill={dream.lit ? "#3d2d20" : "#24201c"} stroke={dream.lit ? "#d99b52" : "#7a7064"} stroke-width="2.2" stroke-linejoin="round" />
+                            <path
+                                d="M20 22h32l-4 44a4 4 0 0 1-4 4H28a4 4 0 0 1-4-4l-4-44Z"
+                                fill={dream.lit ? "rgba(217, 155, 82, 0.22)" : "rgba(122, 112, 100, 0.1)"}
+                                stroke={dream.lit ? "#d99b52" : "#7a7064"}
+                                stroke-width="2.2"
+                                stroke-linejoin="round"
+                            />
+                            <path d="M30 22l1.5 48M42 22l-1.5 48" stroke={dream.lit ? "rgba(217,155,82,0.45)" : "rgba(122,112,100,0.3)"} stroke-width="1.5" />
+                            <rect x="33" y="54" width="6" height="12" rx="1.5" fill={dream.lit ? "#efe2cc" : "#5e564d"} />
+                            {dream.lit ? (
+                                <g>
+                                    <path class="flame-outer" d="M36 36c3.5 4.2 5.5 7.5 5.5 11a5.5 5.5 0 1 1-11 0c0-3.5 2-6.8 5.5-11Z" fill="#e89a42" />
+                                    <path class="flame-inner" d="M36 40c2 2.5 3 4.5 3 6.5a3 3 0 1 1-6 0c0-2 1-4 3-6.5Z" fill="#fff3c4" />
+                                </g>
+                            ) : (
+                                <path d="M36 54v-4" stroke="#7a7064" stroke-width="1.6" stroke-linecap="round" />
+                            )}
+                            <path d="M24 70h24" stroke={dream.lit ? "#d99b52" : "#7a7064"} stroke-width="2.4" stroke-linecap="round" />
+                        </svg>
+                    </div>
+
+                    <span
+                        class:list={[
+                            "font-mono-ui text-[10px] uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-2.5",
+                            dream.lit
+                                ? "bg-[var(--accent-soft)] text-[var(--primary)]"
+                                : "bg-black/15 text-[var(--text-muted)]",
+                        ]}
+                    >
+                        {dream.lit ? (dream.date ? `Lit · ${dream.date}` : "Lit") : "Unlit · Waiting"}
+                    </span>
+
+                    <h2 class="font-display text-xl font-semibold text-[var(--text-main)] mb-2">
+                        {dream.title}
+                    </h2>
+                    <p class="text-sm leading-relaxed text-[var(--text-muted)]">
+                        {dream.note}
+                    </p>
+                </article>
+            ))}
+        </div>
+    </div>
+</MainGridLayout>

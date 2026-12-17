@@ -1,0 +1,72 @@
+/* Journal page-turn transitions with Swup */
+html.is-changing .transition-swup-fade {
+    transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+                transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+                filter 280ms ease;
+    transform-origin: left center;
+}
+html.is-animating .transition-swup-fade {
+    opacity: 0;
+    transform: perspective(1200px) rotateY(-4deg) translateX(12px) translateY(4px);
+    filter: blur(1px);
+}
+
+html.calm-mode.is-changing .transition-swup-fade {
+    transition: none;
+}
+html.calm-mode.is-animating .transition-swup-fade {
+    opacity: 1;
+    transform: none;
+    filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.is-changing .transition-swup-fade {
+        transition: none;
+    }
+    html.is-animating .transition-swup-fade {
+        opacity: 1;
+        transform: none;
+        filter: none;
+    }
+}
+
+/* Fade-in animations for components */
+@keyframes fade-in-up {
+    0% {
+        transform: translateY(1.25rem);
+        opacity: 0;
+    }
+    100% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+.onload-animation {
+    opacity: 0;
+    animation: 320ms fade-in-up ease-out;
+    animation-fill-mode: forwards;
+}
+#navbar {
+    animation-delay: 0ms;
+}
+#sidebar {
+    animation-delay: 80ms;
+}
+#swup-container {
+    outline: none;
+}
+#content-wrapper {
+    animation-delay: var(--content-delay);
+}
+.footer {
+    animation-delay: 220ms;
+}
+
+#post-container > :nth-child(1) { animation-delay: calc(var(--content-delay) + 0ms); }
+#post-container > :nth-child(2) { animation-delay: calc(var(--content-delay) + 45ms); }
+#post-container > :nth-child(3) { animation-delay: calc(var(--content-delay) + 90ms); }
+#post-container > :nth-child(4) { animation-delay: calc(var(--content-delay) + 140ms); }
+#post-container > :nth-child(5) { animation-delay: calc(var(--content-delay) + 200ms); }
+#post-container > :nth-child(6) { animation-delay: calc(var(--content-delay) + 260ms); }
